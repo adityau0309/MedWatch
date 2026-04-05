@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MedWatch — ICU Patient Monitoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;1,300;1,400&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#04080f;
+  --bg2:#060c15;
+  --panel:#0a1220;
+  --panel2:#0d1828;
+  --border:#102030;
+  --border2:#162840;
+  --text:#a8c0d8;
+  --muted:#3a5568;
+  --dim:#1a3040;
+  --cyan:#00bfff;
+  --cyan2:#007fb8;
+  --cyan3:#004878;
+  --green:#00e87a;
+  --green2:#00a855;
+  --red:#ff2d55;
+  --red2:#cc1133;
+  --amber:#ffb300;
+  --white:#e8f4ff;
+  --raj:'Rajdhani',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+  --serif:'Crimson Pro',serif;
+}
+
+html{scroll-behavior:smooth}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--mono);
+  font-size:12px;
+  line-height:1.5;
+  min-height:100vh;
+  overflow-x:hidden;
+  cursor:default;
+}
+
+/* ── animated bg grid ── */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,191,255,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,191,255,0.03) 1px,transparent 1px);
+  background-size:32px 32px;
+  pointer-events:none;z-index:0;
+  animation:grid-drift 20s linear infinite;
+}
+@keyframes grid-drift{
+  0%{background-position:0 0}
+  100%{background-position:32px 32px}
+}
+
+/* ── vignette ── */
+body::after{
+  content:'';
+  position:fixed;inset:0;
+  background:radial-gradient(ellipse at center,transparent 40%,rgba(4,8,15,0.7) 100%);
+  pointer-events:none;z-index:0;
+}
+
+.app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+/* ════════════════════════
+   TOP NAV
+════════════════════════ */
+nav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 28px;height:56px;
+  background:rgba(4,8,15,0.9);
+  border-bottom:1px solid var(--border2);
+  backdrop-filter:blur(12px);
+  position:sticky;top:0;z-index:100;
+}
+
+.nav-left{display:flex;align-items:center;gap:20px}
+
+.brand{
+  font-family:var(--raj);
+  font-size:20px;font-weight:700;
+  letter-spacing:3px;text-transform:uppercase;
+  color:var(--white);
+  display:flex;align-items:center;gap:10px;
+}
+
+.brand-icon{
+  width:28px;height:28px;
+  border:1.5px solid var(--cyan);
+  border-radius:5px;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+}
+.brand-icon::after{
+  content:'';width:8px;height:8px;border-radius:50%;
+  background:var(--cyan);
+  box-shadow:0 0 10px var(--cyan);
+  animation:hb 1.2s ease-in-out infinite;
+}
+@keyframes hb{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.5);opacity:.3}}
+
+.nav-tag{
+  font-size:9px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);padding:3px 8px;border:1px solid var(--border2);border-radius:2px;
+}
+
+.nav-right{display:flex;align-items:center;gap:12px}
+
+.sys-chip{
+  display:flex;align-items:center;gap:5px;
+  padding:4px 10px;border:1px solid var(--border2);border-radius:2px;
+  font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);
+}
+.chip-dot{width:4px;height:4px;border-radius:50%;transition:all .3s}
+.chip-dot.on {background:var(--green);box-shadow:0 0 6px var(--green)}
+.chip-dot.warn{background:var(--amber);box-shadow:0 0 6px var(--amber);animation:blink .8s infinite}
+.chip-dot.off{background:var(--red)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+.time-display{
+  font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:1px;
+}
+
+/* ════════════════════════
+   MAIN CONTENT
+════════════════════════ */
+.main{flex:1;padding:24px 28px;display:flex;flex-direction:column;gap:20px}
+
+/* ════════════════════════
+   CONTROL BAR
+════════════════════════ */
+.control-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--panel);border:1px solid var(--border2);border-radius:8px;
+  padding:14px 20px;gap:16px;flex-wrap:wrap;
+}
+
+.ctrl-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+.ctrl-label{
+  font-family:var(--raj);font-size:13px;font-weight:600;
+  letter-spacing:2px;text-transform:uppercase;color:var(--white);
+}
+
+.sheet-status{
+  display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);
+}
+
+.ctrl-right{display:flex;align-items:center;gap:10px}
+
+.btn{
+  padding:8px 18px;border-radius:4px;font-family:var(--raj);
+  font-size:13px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;
+  cursor:pointer;transition:all .15s;border:1px solid;
+}
+.btn-primary{
+  background:transparent;border-color:var(--cyan);color:var(--cyan);
+}
+.btn-primary:hover{background:rgba(0,191,255,.08);box-shadow:0 0 16px rgba(0,191,255,.2)}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed}
+
+.btn-ghost{
+  background:transparent;border-color:var(--border2);color:var(--muted);
+}
+.btn-ghost:hover{border-color:var(--text);color:var(--text)}
+
+/* ════════════════════════
+   PATIENT GRID
+════════════════════════ */
+.section-hdr{
+  display:flex;align-items:center;gap:10px;
+  font-size:9px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);
+}
+.section-hdr::after{content:'';flex:1;height:1px;background:var(--border)}
+.section-hdr span{color:var(--cyan);font-weight:500}
+
+.patient-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+  gap:14px;
+}
+
+/* ── Patient Card ── */
+.p-card{
+  background:var(--panel);
+  border:1px solid var(--border2);
+  border-radius:8px;
+  overflow:hidden;
+  position:relative;
+  transition:transform .2s, border-color .2s, box-shadow .2s;
+  animation:card-in .4s ease forwards;
+  opacity:0;
+}
+@keyframes card-in{to{opacity:1}}
+
+.p-card:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.p-card.high{border-color:rgba(255,45,85,.4)}
+.p-card.high:hover{box-shadow:0 8px 32px rgba(255,45,85,.15)}
+.p-card.low {border-color:rgba(0,232,122,.25)}
+.p-card.low:hover{box-shadow:0 8px 32px rgba(0,232,122,.1)}
+
+/* top accent bar */
+.p-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+}
+.p-card.high::before{background:linear-gradient(90deg,var(--red),#ff6688)}
+.p-card.low::before {background:linear-gradient(90deg,var(--green),#66ffbb)}
+.p-card.pending::before{background:linear-gradient(90deg,var(--border2),var(--border2))}
+
+.p-card-top{
+  padding:14px 16px 10px;
+  display:flex;align-items:flex-start;justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+
+.p-id{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.p-name{font-family:var(--raj);font-size:16px;font-weight:600;color:var(--white);margin-top:2px;letter-spacing:.5px}
+
+.risk-pill{
+  padding:3px 10px;border-radius:2px;font-family:var(--raj);
+  font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+  flex-shrink:0;
+}
+.risk-pill.high{background:rgba(255,45,85,.15);color:var(--red);border:1px solid rgba(255,45,85,.3)}
+.risk-pill.low {background:rgba(0,232,122,.1);color:var(--green);border:1px solid rgba(0,232,122,.25)}
+.risk-pill.pending{background:rgba(255,179,0,.08);color:var(--amber);border:1px solid rgba(255,179,0,.2)}
+
+/* vitals mini grid */
+.vitals-mini{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:1px;background:var(--border);
+}
+.vm{
+  background:var(--panel2);padding:8px 10px;
+  display:flex;flex-direction:column;gap:2px;
+}
+.vm-lbl{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.vm-val{font-size:15px;font-weight:500;color:var(--white);transition:color .3s}
+.vm-val.warn{color:var(--amber)}
+.vm-val.crit{color:var(--red)}
+.vm-unit{font-size:8px;color:var(--dim)}
+
+/* score row */
+.p-scores{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;border-top:1px solid var(--border);
+}
+.score-block{text-align:center}
+.score-num{
+  font-family:var(--raj);font-size:20px;font-weight:700;color:var(--cyan);
+  transition:color .3s;line-height:1;
+}
+.score-num.warn{color:var(--amber)}
+.score-num.crit{color:var(--red)}
+.score-lbl{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-top:2px}
+
+.analyze-btn{
+  padding:7px 16px;
+  background:transparent;
+  border-radius:3px;
+  font-family:var(--raj);font-size:12px;font-weight:600;
+  letter-spacing:1.5px;text-transform:uppercase;
+  cursor:pointer;transition:all .15s;border:1px solid;
+}
+.analyze-btn.high{border-color:var(--red);color:var(--red)}
+.analyze-btn.high:hover{background:rgba(255,45,85,.1);box-shadow:0 0 12px rgba(255,45,85,.2)}
+.analyze-btn.low {border-color:var(--green);color:var(--green)}
+.analyze-btn.low:hover{background:rgba(0,232,122,.08)}
+.analyze-btn.pending{border-color:var(--muted);color:var(--muted);cursor:not-allowed}
+
+/* ── Trend badges ── */
+.trend-badge{
+  padding:2px 8px;border-radius:2px;
+  font-family:var(--raj);font-size:11px;font-weight:600;
+  letter-spacing:1px;text-transform:uppercase;
+  display:flex;align-items:center;gap:4px;
+}
+.trend-badge.det{background:rgba(255,45,85,.12);color:var(--red);border:1px solid rgba(255,45,85,.25)}
+.trend-badge.imp{background:rgba(0,232,122,.1);color:var(--green);border:1px solid rgba(0,232,122,.2)}
+.trend-badge.sta{background:rgba(0,191,255,.08);color:var(--cyan);border:1px solid rgba(0,191,255,.2)}
+.trend-badge.new{background:rgba(255,179,0,.08);color:var(--amber);border:1px solid rgba(255,179,0,.2)}
+.trend-delta{font-size:9px;opacity:.7}
+
+.reading-ts{font-size:9px;color:var(--muted);margin-top:3px;letter-spacing:.5px}
+
+/* pulsing border for actively deteriorating HIGH risk */
+.p-card.pulsing{animation:card-in .4s ease forwards, pulse-border 2s ease-in-out infinite}
+@keyframes pulse-border{
+  0%,100%{box-shadow:0 0 0 0 rgba(255,45,85,0)}
+  50%{box-shadow:0 0 0 4px rgba(255,45,85,.25)}
+}
+
+/* ── Trend badges ── */
+.ai-response{
+  display:none;
+  border-top:1px solid var(--border);
+  padding:14px 16px;
+  background:rgba(0,0,0,.2);
+  animation:fade-in .3s ease forwards;
+}
+.ai-response.show{display:block}
+@keyframes fade-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.ai-hdr{
+  font-size:8px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:8px;
+  display:flex;align-items:center;gap:5px;
+}
+.ai-hdr-dot{width:4px;height:4px;border-radius:50%;background:var(--amber);box-shadow:0 0 4px var(--amber)}
+
+.ai-text{
+  font-family:var(--serif);font-style:italic;
+  font-size:13px;line-height:1.75;color:var(--text);
+}
+
+.ai-steps{margin-top:10px;display:flex;flex-direction:column;gap:5px}
+.ai-step{
+  display:flex;gap:8px;align-items:flex-start;
+  padding:6px 10px;border-radius:3px;
+  background:rgba(0,0,0,.25);
+}
+.p-card.high .ai-step{border-left:2px solid rgba(255,45,85,.4)}
+.p-card.low  .ai-step{border-left:2px solid rgba(0,232,122,.3)}
+.step-n{
+  font-size:9px;font-weight:500;flex-shrink:0;margin-top:1px;
+  width:14px;color:var(--muted);
+}
+.step-t{font-size:11px;color:var(--text);line-height:1.4}
+
+.ai-loading{
+  display:flex;align-items:center;gap:8px;
+  font-size:11px;color:var(--muted);font-style:italic;font-family:var(--serif);
+}
+.loading-dots span{animation:dot-pulse 1.2s ease-in-out infinite}
+.loading-dots span:nth-child(2){animation-delay:.2s}
+.loading-dots span:nth-child(3){animation-delay:.4s}
+@keyframes dot-pulse{0%,100%{opacity:.2}50%{opacity:1}}
+
+/* ════════════════════════
+   SUMMARY BAR
+════════════════════════ */
+.summary-bar{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+}
+.sum-card{
+  background:var(--panel);border:1px solid var(--border2);border-radius:6px;
+  padding:14px 18px;display:flex;align-items:center;gap:14px;
+}
+.sum-icon{font-size:22px;flex-shrink:0}
+.sum-num{font-family:var(--raj);font-size:28px;font-weight:700;line-height:1;color:var(--white)}
+.sum-lbl{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-top:3px}
+
+/* ════════════════════════
+   EMPTY / LOADING STATES
+════════════════════════ */
+.empty-state{
+  grid-column:1/-1;
+  text-align:center;padding:60px 20px;
+  color:var(--muted);
+}
+.empty-icon{font-size:40px;margin-bottom:12px;opacity:.4}
+.empty-text{font-family:var(--serif);font-style:italic;font-size:15px}
+
+/* ════════════════════════
+   MODAL — AI Full Response
+════════════════════════ */
+.modal-overlay{
+  display:none;position:fixed;inset:0;
+  background:rgba(4,8,15,.85);backdrop-filter:blur(8px);
+  z-index:200;align-items:center;justify-content:center;padding:20px;
+}
+.modal-overlay.open{display:flex}
+
+.modal{
+  background:var(--panel);border:1px solid var(--border2);border-radius:10px;
+  width:100%;max-width:600px;max-height:85vh;overflow-y:auto;
+  animation:modal-in .3s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes modal-in{from{opacity:0;transform:scale(.96) translateY(16px)}to{opacity:1;transform:scale(1) translateY(0)}}
+
+.modal-top{
+  padding:18px 22px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;background:var(--panel);
+}
+.modal-title{font-family:var(--raj);font-size:16px;font-weight:700;letter-spacing:1px;color:var(--white)}
+.modal-close{
+  background:transparent;border:1px solid var(--border2);border-radius:3px;
+  padding:4px 10px;font-family:var(--mono);font-size:11px;color:var(--muted);
+  cursor:pointer;transition:all .15s;
+}
+.modal-close:hover{border-color:var(--text);color:var(--text)}
+.modal-body{padding:22px}
+
+/* ════════════════════════
+   ALERT BANNER
+════════════════════════ */
+.alert-banner{
+  display:none;
+  position:fixed;top:56px;left:0;right:0;z-index:150;
+  background:linear-gradient(135deg,#1a0008,#2a0010);
+  border-bottom:2px solid var(--red);
+  padding:0;
+  animation:banner-in .3s ease forwards;
+}
+.alert-banner.show{display:block}
+@keyframes banner-in{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+
+.alert-inner{
+  max-width:100%;padding:10px 28px;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+}
+
+.alert-icon{
+  font-size:18px;
+  animation:shake .4s ease infinite;
+}
+@keyframes shake{
+  0%,100%{transform:rotate(0deg)}
+  25%{transform:rotate(-8deg)}
+  75%{transform:rotate(8deg)}
+}
+
+.alert-text{
+  flex:1;font-family:var(--raj);font-size:14px;font-weight:600;
+  letter-spacing:.5px;color:#ff6688;
+}
+.alert-text strong{color:var(--white)}
+
+.alert-patients{
+  display:flex;gap:8px;flex-wrap:wrap;
+}
+.alert-tag{
+  padding:3px 10px;background:rgba(255,45,85,.2);
+  border:1px solid rgba(255,45,85,.4);border-radius:2px;
+  font-size:11px;font-weight:600;color:var(--red);
+  font-family:var(--raj);letter-spacing:1px;
+  animation:pulse-red 1s ease-in-out infinite;
+}
+@keyframes pulse-red{0%,100%{opacity:1}50%{opacity:.5}}
+
+.alert-dismiss{
+  padding:4px 12px;background:transparent;border:1px solid rgba(255,45,85,.4);
+  border-radius:2px;font-family:var(--mono);font-size:10px;color:var(--red);
+  cursor:pointer;transition:all .15s;flex-shrink:0;
+}
+.alert-dismiss:hover{background:rgba(255,45,85,.1)}
+
+/* notification permission bar */
+.notif-bar{
+  background:rgba(0,191,255,.06);border-bottom:1px solid rgba(0,191,255,.15);
+  padding:8px 28px;display:flex;align-items:center;gap:12px;
+  font-size:11px;color:var(--muted);
+}
+.notif-bar.hide{display:none}
+.notif-allow{
+  padding:4px 12px;background:transparent;border:1px solid var(--cyan);
+  border-radius:2px;font-family:var(--mono);font-size:10px;color:var(--cyan);
+  cursor:pointer;transition:all .15s;
+}
+.notif-allow:hover{background:rgba(0,191,255,.08)}
+
+/* ── Responsive ── */
+@media(max-width:640px){
+  nav{padding:0 16px}
+  .main{padding:16px}
+  .summary-bar{grid-template-columns:1fr 1fr}
+  .patient-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- NOTIFICATION PERMISSION BAR -->
+<div class="notif-bar" id="notifBar">
+  🔔 Allow notifications so nurses get alerted even when this tab is in the background.
+  <button class="notif-allow" onclick="requestNotifPermission()">Allow Alerts</button>
+  <button class="notif-allow" style="border-color:var(--muted);color:var(--muted)" onclick="document.getElementById('notifBar').classList.add('hide')">Dismiss</button>
+</div>
+
+<!-- ALERT BANNER -->
+<div class="alert-banner" id="alertBanner">
+  <div class="alert-inner">
+    <div class="alert-icon">🚨</div>
+    <div class="alert-text"><strong>URGENT ALERT —</strong> High risk deterioration detected in:</div>
+    <div class="alert-patients" id="alertPatients"></div>
+    <button class="alert-dismiss" onclick="dismissAlert()">Dismiss ✕</button>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-left">
+    <div class="brand">
+      <div class="brand-icon"></div>
+      MedWatch
+    </div>
+    <div class="nav-tag">ICU Monitor</div>
+  </div>
+  <div class="nav-right">
+    <div class="sys-chip"><div class="chip-dot on"></div>Sheets Live</div>
+    <div class="sys-chip"><div class="chip-dot on" id="agentDot"></div><span id="agentLabel">AI Agent Ready</span></div>
+    <div class="time-display" id="clock"></div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- CONTROL BAR -->
+  <div class="control-bar">
+    <div class="ctrl-left">
+      <div class="ctrl-label">Patient Monitor</div>
+      <div class="sheet-status">
+        <div class="chip-dot on"></div>
+        <span id="sheetStatus">Connected to Google Sheets</span>
+      </div>
+    </div>
+    <div class="ctrl-right">
+      <button class="btn btn-ghost" onclick="loadPatients()">↺ Refresh Data</button>
+      <button class="btn btn-primary" id="analyzeAllBtn" onclick="analyzeAll()">Analyze All Patients</button>
+    </div>
+  </div>
+
+  <!-- SUMMARY BAR -->
+  <div class="summary-bar">
+    <div class="sum-card">
+      <div class="sum-icon">👥</div>
+      <div><div class="sum-num" id="totalCount">—</div><div class="sum-lbl">Total Patients</div></div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-icon">🔴</div>
+      <div><div class="sum-num" id="highCount" style="color:var(--red)">—</div><div class="sum-lbl">High Risk</div></div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-icon">🟢</div>
+      <div><div class="sum-num" id="lowCount" style="color:var(--green)">—</div><div class="sum-lbl">Low Risk</div></div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-icon">⏱</div>
+      <div><div class="sum-num" id="lastUpdate" style="font-size:16px;color:var(--muted)">—</div><div class="sum-lbl">Last Refreshed</div></div>
+    </div>
+  </div>
+
+  <!-- SECTION HEADER -->
+  <div class="section-hdr"><span>Patient Cards</span></div>
+
+  <!-- PATIENT GRID -->
+  <div class="patient-grid" id="patientGrid">
+    <div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <div class="empty-text">Loading patients from Google Sheets…</div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+</div><!-- /app -->
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-top">
+      <div class="modal-title" id="modalTitle">AI Assessment</div>
+      <button class="modal-close" onclick="closeModal()">Close ✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   CONFIG — your actual values
+═══════════════════════════════════════════ */
+const SHEET_ID   = '1yePlPytfuj2hSFSW9NCMdnVIR8ZWkcLaIWGKwFWXJE0';
+const FLOWISE_URL= 'https://cloud.flowiseai.com/api/v1/prediction/0706552f-b772-4ad0-aac0-e1598c8bb445';
+const FLOWISE_KEY= '_yJR4bcYMzGao7ZB8Xt9j7KXDkcmBGmHHkel5eTdJ0U'; // ← paste your new Flowise API key here
+
+// Google Sheets CSV export URL (no API key needed — works with public sheets)
+const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
+
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+let patients = [];
+
+/* ═══════════════════════════════════════════
+   CLOCK
+═══════════════════════════════════════════ */
+function updateClock(){
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ═══════════════════════════════════════════
+   NEWS2 SCORING
+═══════════════════════════════════════════ */
+function news2(HR,O2,Temp,SBP,DBP,Resp){
+  let s=0;
+  if(Resp<=8)s+=3;else if(Resp<=11)s+=1;else if(Resp<=20)s+=0;else if(Resp<=24)s+=2;else s+=3;
+  if(O2<=91)s+=3;else if(O2<=93)s+=2;else if(O2<=95)s+=1;
+  if(Temp<=35)s+=3;else if(Temp<=36)s+=1;else if(Temp<=38)s+=0;else if(Temp<=39)s+=1;else s+=2;
+  if(SBP<=90)s+=3;else if(SBP<=100)s+=2;else if(SBP<=110)s+=1;else if(SBP<=219)s+=0;else s+=3;
+  if(HR<=40)s+=3;else if(HR<=50)s+=1;else if(HR<=90)s+=0;else if(HR<=110)s+=1;else if(HR<=130)s+=2;else s+=3;
+  return s;
+}
+
+function getRisk(score, trend){
+  return (score>=5)||(score>=3&&trend>=2) ? 'HIGH' : 'LOW';
+}
+
+/* ═══════════════════════════════════════════
+   VITAL COLOUR
+═══════════════════════════════════════════ */
+function vitalClass(id, val){
+  const ranges={HR:[60,100],O2Sat:[95,100],Temp:[36.1,37.2],SBP:[90,140],DBP:[60,90],Resp:[12,20]};
+  const r=ranges[id]; if(!r) return '';
+  if(val<r[0]*0.88||val>r[1]*1.18) return 'crit';
+  if(val<r[0]||val>r[1]) return 'warn';
+  return '';
+}
+
+/* ═══════════════════════════════════════════
+   LOAD FROM GOOGLE SHEETS (CSV)
+   Groups multiple rows per patient,
+   computes trend from latest vs previous
+═══════════════════════════════════════════ */
+async function loadPatients(){
+  document.getElementById('sheetStatus').textContent = 'Fetching from Google Sheets…';
+  document.getElementById('patientGrid').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">⏳</div>
+      <div class="empty-text">Loading patient data…</div>
+    </div>`;
+
+  try{
+    const res  = await fetch(CSV_URL);
+    const text = await res.text();
+    const rows = text.trim().split('\n').map(r=>r.split(',').map(c=>c.trim().replace(/"/g,'')));
+    const headers = rows[0];
+
+    // Parse every row into a reading object
+    const allReadings = rows.slice(1)
+      .map(row=>{
+        const obj={};
+        headers.forEach((h,i)=>obj[h]=row[i]||'');
+        return obj;
+      })
+      .filter(r=>r.PatientID);
+
+    // Group readings by PatientID — preserving row order (latest = last)
+    const groups = {};
+    allReadings.forEach(r=>{
+      const id = r.PatientID;
+      if(!groups[id]) groups[id]=[];
+      groups[id].push({
+        HR:    parseFloat(r.HR)   ||0,
+        O2Sat: parseFloat(r.O2Sat)||0,
+        Temp:  parseFloat(r.Temp) ||0,
+        SBP:   parseFloat(r.SBP)  ||0,
+        DBP:   parseFloat(r.DBP)  ||0,
+        Resp:  parseFloat(r.Resp) ||0,
+        trend: parseFloat(r.Trend)||0,
+        timestamp: r.Timestamp || '',
+        name:  r.Name || 'Unknown',
+      });
+    });
+
+    // Build patient objects — latest reading is last in array
+    const prevPatients = {};
+    patients.forEach(p=>{ prevPatients[p.id]=p; });
+
+    patients = Object.entries(groups).map(([id, readings])=>{
+      const latest   = readings[readings.length-1];
+      const previous = readings.length>=2 ? readings[readings.length-2] : null;
+
+      const score    = news2(latest.HR,latest.O2Sat,latest.Temp,latest.SBP,latest.DBP,latest.Resp);
+      const risk     = getRisk(score, latest.trend);
+
+      // Compute score trend vs previous reading
+      let scoreDelta   = null;
+      let trendStatus  = 'new';  // 'deteriorating' | 'improving' | 'stable' | 'new'
+
+      if(previous){
+        const prevScore = news2(previous.HR,previous.O2Sat,previous.Temp,previous.SBP,previous.DBP,previous.Resp);
+        scoreDelta = score - prevScore;
+        if     (scoreDelta >= 2)  trendStatus = 'deteriorating';
+        else if(scoreDelta <= -2) trendStatus = 'improving';
+        else                      trendStatus = 'stable';
+      }
+
+      // Preserve existing AI result if patient was already analyzed
+      const existing = prevPatients[id];
+
+      return {
+        id,
+        name:        latest.name,
+        HR:          latest.HR,
+        O2Sat:       latest.O2Sat,
+        Temp:        latest.Temp,
+        SBP:         latest.SBP,
+        DBP:         latest.DBP,
+        Resp:        latest.Resp,
+        trend:       latest.trend,
+        timestamp:   latest.timestamp,
+        score,
+        risk,
+        scoreDelta,
+        trendStatus,
+        readings,           // full history
+        aiResult: existing ? existing.aiResult : null,
+      };
+    });
+
+    renderGrid();
+    updateSummary();
+
+    document.getElementById('sheetStatus').textContent =
+      `${patients.length} patients · ${allReadings.length} total readings`;
+    document.getElementById('lastUpdate').textContent  =
+      new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+
+  }catch(err){
+    document.getElementById('sheetStatus').textContent = 'Error loading sheet';
+    document.getElementById('patientGrid').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">⚠️</div>
+        <div class="empty-text">Could not load Google Sheet. Make sure it is set to "Anyone with link can view".</div>
+      </div>`;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   RENDER PATIENT CARDS
+═══════════════════════════════════════════ */
+function trendBadgeHtml(p){
+  if(p.trendStatus==='new') return `<div class="trend-badge new">● FIRST READING</div>`;
+
+  const map = {
+    deteriorating: { icon:'↑', label:'Deteriorating', cls:'det' },
+    improving:     { icon:'↓', label:'Improving',     cls:'imp' },
+    stable:        { icon:'→', label:'Stable',         cls:'sta' },
+  };
+  const t = map[p.trendStatus];
+  const delta = p.scoreDelta >= 0 ? '+'+p.scoreDelta : p.scoreDelta;
+  return `<div class="trend-badge ${t.cls}">${t.icon} ${t.label} <span class="trend-delta">(${delta} pts)</span></div>`;
+}
+
+function sparklineHtml(readings){
+  if(readings.length < 2) return '';
+  const scores = readings.map(r=>news2(r.HR,r.O2Sat,r.Temp,r.SBP,r.DBP,r.Resp));
+  const max = Math.max(...scores, 8);
+  const min = Math.min(...scores, 0);
+  const W=120, H=28, pad=2;
+  const pts = scores.map((s,i)=>{
+    const x = pad + (i/(scores.length-1))*(W-pad*2);
+    const y = H - pad - ((s-min)/(max-min||1))*(H-pad*2);
+    return `${x},${y}`;
+  }).join(' ');
+  const lastScore = scores[scores.length-1];
+  const color = lastScore>=7?'var(--red)':lastScore>=4?'var(--amber)':'var(--green)';
+  return `
+    <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block">
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+      ${scores.map((s,i)=>{
+        const x=pad+(i/(scores.length-1))*(W-pad*2);
+        const y=H-pad-((s-min)/(max-min||1))*(H-pad*2);
+        return `<circle cx="${x}" cy="${y}" r="${i===scores.length-1?3:1.5}" fill="${i===scores.length-1?color:'var(--dim)'}"/>`;
+      }).join('')}
+    </svg>`;
+}
+
+function renderGrid(){
+  const grid = document.getElementById('patientGrid');
+  if(!patients.length){
+    grid.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">No patients found in sheet.</div></div>`;
+    return;
+  }
+
+  // Sort: deteriorating HIGH first, then other HIGH, then rest
+  const sorted = [...patients].sort((a,b)=>{
+    const score = p=>(p.risk==='HIGH'?100:0)+(p.trendStatus==='deteriorating'?10:0);
+    return score(b)-score(a);
+  });
+
+  grid.innerHTML = sorted.map((p,i)=>{
+    const cls   = p.risk==='HIGH'?'high':p.risk==='LOW'?'low':'pending';
+    const sc    = p.score;
+    const scCls = sc>=7?'crit':sc>=4?'warn':'';
+    const conf  = p.risk==='HIGH'
+      ? Math.min(98,68+sc*2.5+p.trend*1.5)
+      : Math.min(97,82+(5-sc)*2);
+
+    const vitalsHtml = [
+      {lbl:'HR',  val:p.HR,   unit:'bpm'},
+      {lbl:'SpO₂',val:p.O2Sat,unit:'%'},
+      {lbl:'Temp',val:p.Temp, unit:'°C'},
+      {lbl:'SBP', val:p.SBP,  unit:'mmHg'},
+      {lbl:'DBP', val:p.DBP,  unit:'mmHg'},
+      {lbl:'Resp',val:p.Resp, unit:'br/m'},
+    ].map(v=>`
+      <div class="vm">
+        <div class="vm-lbl">${v.lbl}</div>
+        <div class="vm-val ${vitalClass(v.lbl==='SpO₂'?'O2Sat':v.lbl,v.val)}">${v.val}</div>
+        <div class="vm-unit">${v.unit}</div>
+      </div>
+    `).join('');
+
+    const aiHtml = p.aiResult ? buildAIHtml(p) : '';
+    const ts     = p.timestamp ? `<div class="reading-ts">Last reading: ${p.timestamp}</div>` : '';
+
+    return `
+    <div class="p-card ${p.trendStatus==='deteriorating'&&p.risk==='HIGH'?'pulsing':''} ${cls}" id="card-${p.id}" style="animation-delay:${i*60}ms">
+      <div class="p-card-top">
+        <div>
+          <div class="p-id">${p.id} <span style="color:var(--dim);font-size:9px">· ${p.readings.length} reading${p.readings.length>1?'s':''}</span></div>
+          <div class="p-name">${p.name}</div>
+          ${ts}
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+          <div class="risk-pill ${cls}">${p.risk==='pending'?'PENDING':p.risk}</div>
+          ${trendBadgeHtml(p)}
+        </div>
+      </div>
+      <div class="vitals-mini">${vitalsHtml}</div>
+      <div class="p-scores">
+        <div class="score-block">
+          <div class="score-num ${scCls}">${sc}</div>
+          <div class="score-lbl">NEWS2</div>
+        </div>
+        <div class="score-block" style="display:flex;flex-direction:column;align-items:center;gap:2px">
+          ${sparklineHtml(p.readings)}
+          <div class="score-lbl">History</div>
+        </div>
+        <div class="score-block">
+          <div class="score-num" style="font-size:14px;color:var(--muted)">${Math.round(conf)}%</div>
+          <div class="score-lbl">Confidence</div>
+        </div>
+        <button class="analyze-btn ${cls}" onclick="analyzePatient('${p.id}')">
+          ${p.aiResult ? 'Re-Analyze' : 'Analyze →'}
+        </button>
+      </div>
+      <div class="ai-response ${p.aiResult?'show':''}" id="ai-${p.id}">
+        ${aiHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function buildAIHtml(p){
+  if(!p.aiResult) return '';
+  const {summary, steps} = p.aiResult;
+  const stepsHtml = steps.map((s,i)=>
+    `<div class="ai-step"><div class="step-n">${i+1}.</div><div class="step-t">${s}</div></div>`
+  ).join('');
+  return `
+    <div class="ai-hdr"><div class="ai-hdr-dot"></div>Groq AI Assessment</div>
+    <div class="ai-text">${summary}</div>
+    <div class="ai-steps">${stepsHtml}</div>
+  `;
+}
+
+/* ═══════════════════════════════════════════
+   SUMMARY COUNTS
+═══════════════════════════════════════════ */
+function updateSummary(){
+  const high = patients.filter(p=>p.risk==='HIGH').length;
+  const low  = patients.filter(p=>p.risk==='LOW').length;
+  document.getElementById('totalCount').textContent = patients.length;
+  document.getElementById('highCount').textContent  = high;
+  document.getElementById('lowCount').textContent   = low;
+}
+
+/* ═══════════════════════════════════════════
+   FLOWISE API CALL
+═══════════════════════════════════════════ */
+async function callFlowise(patient){
+  const sc = patient.score;
+  const isHigh = patient.risk === 'HIGH';
+  const conf = isHigh
+    ? Math.min(98, 68 + sc*2.5 + patient.trend*1.5)
+    : Math.min(97, 82 + (5-sc)*2);
+
+  const trendStatus = patient.scoreDelta === null || patient.scoreDelta === undefined
+    ? 'first reading — no previous data to compare'
+    : patient.scoreDelta >= 2
+      ? `DETERIORATING (NEWS2 score increased by ${patient.scoreDelta} points since last reading)`
+      : patient.scoreDelta <= -2
+        ? `IMPROVING (NEWS2 score decreased by ${Math.abs(patient.scoreDelta)} points since last reading)`
+        : 'STABLE (NEWS2 score unchanged since last reading)';
+
+  const payload = JSON.stringify({
+    HR:            patient.HR,
+    O2Sat:         patient.O2Sat,
+    Temp:          patient.Temp,
+    SBP:           patient.SBP,
+    DBP:           patient.DBP,
+    Resp:          patient.Resp,
+    trend:         patient.trend,
+    scoreDelta:    patient.scoreDelta,
+    totalReadings: patient.readings.length,
+    trendStatus,
+    confidence:    Math.round(conf),
+  });
+
+  const res = await fetch(FLOWISE_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + FLOWISE_KEY,
+    },
+    body: JSON.stringify({
+      question: payload,
+      overrideConfig: {},
+    }),
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if(!res.ok){
+    const body = await res.text().catch(()=>'');
+    throw new Error(`Flowise HTTP ${res.status}${body?' — '+body.slice(0,120):''}`);
+  }
+
+  const data = await res.json();
+  return data?.text
+      || data?.answer
+      || data?.output
+      || data?.outputs?.[0]?.outputs?.[0]?.results?.message?.text
+      || JSON.stringify(data);
+}
+
+/* ═══════════════════════════════════════════
+   PARSE AI RESPONSE
+═══════════════════════════════════════════ */
+function parseAI(raw){
+  const lines  = raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  const steps  = lines.filter(l=>/^\d+[\.\)]/.test(l)).map(l=>l.replace(/^\d+[\.\)]\s*/,''));
+  const summary= lines.find(l=>!/^\d+[\.\)]/.test(l)&&l.length>30) || raw.slice(0,200);
+  return {summary, steps};
+}
+
+/* ═══════════════════════════════════════════
+   ANALYZE SINGLE PATIENT
+═══════════════════════════════════════════ */
+async function analyzePatient(pid){
+  const p = patients.find(x=>x.id===pid);
+  if(!p) return;
+
+  const aiBox = document.getElementById('ai-'+pid);
+  aiBox.classList.add('show');
+  aiBox.innerHTML = `
+    <div class="ai-loading">
+      <span>Groq AI analyzing</span>
+      <div class="loading-dots"><span>.</span><span>.</span><span>.</span></div>
+    </div>`;
+
+  document.getElementById('agentDot').className='chip-dot warn';
+  document.getElementById('agentLabel').textContent='AI Agent Active';
+
+  try{
+    const raw    = await callFlowise(p);
+    p.aiResult   = parseAI(raw);
+    aiBox.innerHTML = buildAIHtml(p);
+
+    // 🚨 FIRE ALERTS if HIGH risk
+    triggerAlerts(p);
+
+    document.getElementById('agentDot').className='chip-dot on';
+    document.getElementById('agentLabel').textContent='AI Agent Ready';
+
+  }catch(err){
+    aiBox.innerHTML = `<div class="ai-text" style="color:var(--red)">⚠ Could not reach Flowise. Check your API key or create a new one in your Flowise account.</div>`;
+    document.getElementById('agentDot').className='chip-dot off';
+    document.getElementById('agentLabel').textContent='Agent Error';
+  }
+}
+
+/* ═══════════════════════════════════════════
+   ANALYZE ALL PATIENTS
+═══════════════════════════════════════════ */
+async function analyzeAll(){
+  const btn = document.getElementById('analyzeAllBtn');
+  btn.disabled=true;
+  btn.textContent='Analyzing…';
+
+  for(const p of patients){
+    await analyzePatient(p.id);
+    await new Promise(r=>setTimeout(r,800)); // small delay between calls
+  }
+
+  btn.disabled=false;
+  btn.textContent='Analyze All Patients';
+}
+
+/* ═══════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════ */
+function closeModal(e){
+  if(!e||e.target===document.getElementById('modalOverlay'))
+    document.getElementById('modalOverlay').classList.remove('open');
+}
+
+/* ═══════════════════════════════════════════
+   ALERTING SYSTEM
+═══════════════════════════════════════════ */
+
+// Request browser notification permission
+async function requestNotifPermission(){
+  const result = await Notification.requestPermission();
+  if(result==='granted'){
+    document.getElementById('notifBar').classList.add('hide');
+    showToast('✓ Notifications enabled. You will be alerted for HIGH risk patients.');
+  }
+}
+
+// Check on load if already granted
+function checkNotifPermission(){
+  if(!('Notification' in window)) return;
+  if(Notification.permission==='granted'){
+    document.getElementById('notifBar').classList.add('hide');
+  }
+}
+
+// Fire browser notification
+function fireNotification(patient){
+  if(!('Notification' in window)) return;
+  if(Notification.permission!=='granted') return;
+
+  const notif = new Notification('🚨 MedWatch — URGENT ALERT', {
+    body: `${patient.name} (${patient.id}) is HIGH RISK\nNEWS2 Score: ${patient.score} | Confidence: ${Math.round(Math.min(98,68+patient.score*2.5+patient.trend*1.5))}%\nImmediate attention required.`,
+    icon: 'https://cdn-icons-png.flaticon.com/512/2966/2966327.png',
+    badge:'https://cdn-icons-png.flaticon.com/512/2966/2966327.png',
+    requireInteraction: true,  // stays until nurse clicks it
+    tag: patient.id,           // prevents duplicate notifications
+  });
+
+  notif.onclick = ()=>{
+    window.focus();
+    notif.close();
+    // scroll to that patient card
+    const card = document.getElementById('card-'+patient.id);
+    if(card) card.scrollIntoView({behavior:'smooth',block:'center'});
+  };
+}
+
+// Play alert sound using Web Audio API (no file needed)
+function playAlertSound(){
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    // Three beeps
+    [0, 0.3, 0.6].forEach(offset=>{
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.3, ctx.currentTime+offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+offset+0.25);
+      osc.start(ctx.currentTime+offset);
+      osc.stop(ctx.currentTime+offset+0.25);
+    });
+  }catch(e){}
+}
+
+// Show in-page alert banner
+function showAlertBanner(highPatients){
+  const banner   = document.getElementById('alertBanner');
+  const tagsEl   = document.getElementById('alertPatients');
+  tagsEl.innerHTML = highPatients.map(p=>
+    `<div class="alert-tag">${p.name}</div>`
+  ).join('');
+  banner.classList.add('show');
+}
+
+function dismissAlert(){
+  document.getElementById('alertBanner').classList.remove('show');
+}
+
+// Toast message
+function showToast(msg){
+  const t=document.createElement('div');
+  t.style.cssText=`position:fixed;bottom:24px;right:24px;background:#0d1828;border:1px solid #162840;
+    border-radius:6px;padding:12px 18px;font-size:12px;color:#a8c0d8;z-index:999;
+    animation:fade-in .3s ease;max-width:320px;line-height:1.5;`;
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),4000);
+}
+
+// Main alert trigger — called after analysis
+function triggerAlerts(patient){
+  if(patient.risk!=='HIGH') return;
+
+  // 1. In-page banner
+  const highPatients = patients.filter(p=>p.risk==='HIGH');
+  showAlertBanner(highPatients);
+
+  // 2. Browser notification
+  fireNotification(patient);
+
+  // 3. Sound
+  playAlertSound();
+
+  // 4. Flash the patient card red
+  const card = document.getElementById('card-'+patient.id);
+  if(card){
+    card.style.transition='box-shadow .2s';
+    let flashes=0;
+    const iv=setInterval(()=>{
+      card.style.boxShadow=flashes%2===0?'0 0 30px rgba(255,45,85,.6)':'none';
+      if(++flashes>=6) clearInterval(iv);
+    },250);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded', ()=>{
+  checkNotifPermission();
+  loadPatients();
+});
+</script>
+</body>
+</html>
